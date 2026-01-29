@@ -1,0 +1,22 @@
+[project]
+name = "megatts3"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "attrdict==2.0.1",
+    "gradio==5.23.1",
+    "httpx==0.28.1",
+    "langdetect==1.0.9",
+    "librosa==0.10.2.post1",
+    "modelscope==1.22.2",
+    "numpy<2",
+    "openai-whisper==20240930",
+    "pydub==0.25.1",
+    "pyloudnorm==0.1.1",
+    "torch==2.6.0",
+    "torchaudio==2.6.0",
+    "torchdiffeq==0.2.5",
+    "transformers>=4.41.2,!=4.46.*,!=4.47.*,!=4.48.*,<=4.49.0 ; python_full_version < '3.10'",
+    "transformers>=4.41.2,!=4.46.*,!=4.47.*,!=4.48.0,<=4.49.0 ; python_full_version >= '3.10'",
+    "x-transformers==1.44.4",
+]

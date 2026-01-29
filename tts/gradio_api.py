@@ -45,7 +45,15 @@ def model_worker(input_queue, output_queue, device_id):
             output_queue.put(None)
 
 
-def main(inp_audio, inp_npy, inp_text, infer_timestep, p_w, t_w, processes, input_queue, output_queue):
+def main(inp_audio, inp_npy, inp_text, infer_timestep, p_w, t_w, processes, input_queue, output_queue, default_wav, default_npy):
+    if not inp_audio:
+        if not default_wav or not os.path.exists(default_wav):
+            raise ValueError("Default reference .wav is missing. Please upload a .wav file.")
+        inp_audio = default_wav
+    if not inp_npy:
+        if not default_npy or not os.path.exists(default_npy):
+            raise ValueError("Default reference .npy is missing. Please upload a .npy file.")
+        inp_npy = default_npy
     print("Push task to the inp queue |", inp_audio, inp_npy, inp_text, infer_timestep, p_w, t_w)
     input_queue.put((inp_audio, inp_npy, inp_text, infer_timestep, p_w, t_w))
     res = output_queue.get()
@@ -77,11 +85,22 @@ if __name__ == '__main__':
         p.start()
         processes.append(p)
 
+    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    default_wav = os.path.join(project_root, "assets", "English_prompt.wav")
+    default_npy = os.path.join(project_root, "assets", "English_prompt.npy")
+    if not os.path.exists(default_wav):
+        default_wav = None
+    if not os.path.exists(default_npy):
+        default_npy = None
+    default_timestep = 10 if not torch.cuda.is_available() else 32
+
     api_interface = gr.Interface(fn=
-                                partial(main, processes=processes, input_queue=input_queue, 
-                                        output_queue=output_queue), 
-                                inputs=[gr.Audio(type="filepath", label="Upload .wav"), gr.File(type="filepath", label="Upload .npy"), "text", 
-                                        gr.Number(label="infer timestep", value=32),
+                                partial(main, processes=processes, input_queue=input_queue,
+                                        output_queue=output_queue, default_wav=default_wav, default_npy=default_npy), 
+                                inputs=[gr.Audio(type="filepath", label="Upload .wav", value=default_wav),
+                                        gr.File(type="filepath", label="Upload .npy", value=default_npy),
+                                        "text", 
+                                        gr.Number(label="infer timestep", value=default_timestep),
                                         gr.Number(label="Intelligibility Weight", value=1.4),
                                         gr.Number(label="Similarity Weight", value=3.0)], outputs=[gr.Audio(label="Synthesized Audio")],
                                 title="MegaTTS3",  

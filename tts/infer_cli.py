@@ -19,8 +19,22 @@ import librosa
 import numpy as np
 import torch
 
-from tn.chinese.normalizer import Normalizer as ZhNormalizer
-from tn.english.normalizer import Normalizer as EnNormalizer
+try:
+    from tn.chinese.normalizer import Normalizer as ZhNormalizer
+    from tn.english.normalizer import Normalizer as EnNormalizer
+    _HAS_TN = True
+except Exception:
+    _HAS_TN = False
+
+    class EnNormalizer:
+        def __init__(self, **kwargs):
+            pass
+
+        def normalize(self, text):
+            return text
+
+    ZhNormalizer = None
+
 from langdetect import detect as classify_language
 from pydub import AudioSegment
 import pyloudnorm as pyln
@@ -89,9 +103,13 @@ class MegaTTS3DiTInfer():
         self.g2p_exp_name = os.path.join(ckpt_root, g2p_exp_name)
         self.build_model(self.device)
 
-        # init text normalizer
-        self.zh_normalizer = ZhNormalizer(overwrite_cache=False, remove_erhua=False, remove_interjections=False)
-        self.en_normalizer = EnNormalizer(overwrite_cache=False)
+        # init text normalizer (English-only fallback when tn is unavailable)
+        if _HAS_TN:
+            self.zh_normalizer = ZhNormalizer(overwrite_cache=False, remove_erhua=False, remove_interjections=False)
+            self.en_normalizer = EnNormalizer(overwrite_cache=False)
+        else:
+            self.zh_normalizer = None
+            self.en_normalizer = EnNormalizer()
         # loudness meter
         self.loudness_meter = pyln.Meter(self.sr)
 
@@ -213,6 +231,9 @@ class MegaTTS3DiTInfer():
             ''' Generating '''
             wav_pred_ = []
             language_type = classify_language(input_text)
+            if self.zh_normalizer is None:
+                # English-only fallback on Windows: always treat input as English.
+                language_type = 'en'
             if language_type == 'en':
                 input_text = self.en_normalizer.normalize(input_text)
                 text_segs = chunk_text_english(input_text, max_chars=130)
